@@ -1,101 +1,82 @@
 # URL Shortener
 
-A lightweight web application for converting long URLs into shorter, shareable links.
+A small REST API that turns long links into short IDs, redirects visitors, and logs a timestamp for every click so you can see how a link is doing.
 
-## Overview
+Built with Node.js, Express and MongoDB (Mongoose).
 
-This project demonstrates the core engineering behind a URL-shortening service: accepting a long URL, generating a compact identifier, storing the mapping, and redirecting users to the original destination.
+## How it works
 
-## Features
+1. `POST /url` with a long URL. The server generates a short ID with `shortid` and stores it with an empty visit history.
+2. Anyone who opens `/<shortId>` is redirected (HTTP 302) to the original URL. The same request pushes a `{ timestamp }` entry into `visitHistory` in one atomic `findOneAndUpdate`.
+3. `GET /url/analytics/<shortId>` returns the total click count and the raw timestamps.
 
-- Create short URLs from long URLs
-- Redirect short links to their original destination
-- Server-side URL handling
-- Persistent URL mappings
-- Simple API-driven architecture
+## API
 
-## Tech Stack
+| Method | Route | Body | Response |
+|---|---|---|---|
+| `POST` | `/url` | `{ "url": "https://example.com/very/long/path" }` | `{ "id": "aB3xK9q" }` |
+| `GET` | `/:shortId` | – | 302 redirect, or `404` if the ID doesn't exist |
+| `GET` | `/url/analytics/:shortId` | – | `{ "totalClicks": 3, "analytics": [{ "timestamp": 1727272727000 }, ...] }` |
 
-- Node.js
-- Express.js
-- JavaScript
-- Database-backed URL mapping
+The API returns `400` when the URL is missing or doesn't start with `http://` or `https://`.
 
-## How It Works
+### Try it
 
-```
-Long URL
-   |
-   v
-POST /shorten
-   |
-   v
-Generate Short Code
-   |
-   v
-Store {code -> original URL}
-   |
-   v
-Return Short URL
+```bash
+curl -X POST http://localhost:8001/url \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://github.com/sanjayt2706"}'
+# {"id":"aB3xK9q"}
+
+curl -i http://localhost:8001/aB3xK9q            # 302 -> github.com/sanjayt2706
+curl http://localhost:8001/url/analytics/aB3xK9q
 ```
 
-When a user opens the generated short link, the server looks up the stored code and redirects the request to the original URL.
+## Data model
 
-## Getting Started
+```js
+URL {
+  shortId:      String   // unique
+  redirectURL:  String
+  visitHistory: [{ timestamp: Number }]
+  createdAt, updatedAt
+}
+```
+
+## Running locally
+
+You need Node.js 18+ and a MongoDB instance (local or Atlas).
 
 ```bash
 git clone https://github.com/sanjayt2706/Url-Shortner.git
 cd Url-Shortner
 npm install
-npm start
+cp .env.example .env      # then set MONGO_URL
+npm start                 # nodemon, port 8001 by default
 ```
 
-Create the required environment variables for the database and application configuration before starting the server.
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `8001` | HTTP port |
+| `MONGO_URL` | – | MongoDB connection string |
 
-## API Design
+## Project layout
 
-A typical implementation exposes an endpoint for creating a short URL and a route for resolving a generated short code.
-
-Example request:
-
-```http
-POST /shorten
-Content-Type: application/json
-
-{
-  "url": "https://example.com/very/long/path"
-}
+```
+index.js            app setup + redirect route
+connect.js          Mongo connection helper
+routes/url.js       /url routes
+controllers/url.js  create + analytics handlers
+models/url.js       Mongoose schema
 ```
 
-Example response:
+## What I'd add next
 
-```json
-{
-  "shortUrl": "http://localhost:3000/abc123"
-}
-```
+- Custom aliases (`/my-portfolio` instead of a random ID)
+- Rate limiting on `POST /url`
+- Store referrer and user-agent with each visit, not only the timestamp
+- Expiry dates for links
 
-> Update the endpoint paths above if they differ from the current implementation.
+---
 
-## What I Practiced
-
-- REST API design
-- Request validation
-- URL persistence
-- Server-side routing and redirects
-- Backend project structure
-- Environment-based configuration
-
-## Future Improvements
-
-- Custom aliases
-- Click analytics
-- Expiration dates
-- Rate limiting
-- Authentication
-- QR-code generation
-- Redis caching for high-volume redirects
-
-## Author
-
-Sanjay T
+Sanjay · [github.com/sanjayt2706](https://github.com/sanjayt2706)

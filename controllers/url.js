@@ -2,11 +2,14 @@ const shortid = require("shortid");
 const URL = require("../models/url");
 
 async function generateNewShortURL(req, res) {
-  // req exists ONLY here
   const { url } = req.body || {};
 
   if (!url) {
     return res.status(400).json({ error: "URL is required" });
+  }
+
+  if (!/^https?:\/\/\S+$/i.test(url)) {
+    return res.status(400).json({ error: "URL must start with http:// or https://" });
   }
 
   const shortID = shortid();
@@ -22,7 +25,10 @@ async function generateNewShortURL(req, res) {
 
 async function handleGetAnalytics(req, res) {
     const shortId = req.params.shortId;
-    const result = await URL.findOne({shortId});
+    const result = await URL.findOne({ shortId });
+    if (!result) {
+      return res.status(404).json({ error: "Short URL not found" });
+    }
     return res.json({totalClicks:result.visitHistory.length, analytics: result.visitHistory
     });
 }

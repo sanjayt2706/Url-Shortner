@@ -1,3 +1,4 @@
+require("dotenv").config();
 const express = require("express");
 const { connectToMongoDB } = require("./connect");
 
@@ -36,11 +37,6 @@ app.get('/:shortId',async (req, res) =>{
 
   res.redirect(entry.redirectURL);
 });
-
-require("dotenv").config();
-
-
-
 
 app.listen(PORT, () =>
   console.log(`Server running on port ${PORT}`)
